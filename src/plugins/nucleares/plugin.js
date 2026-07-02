@@ -126,11 +126,11 @@ function NuclearesRealtimeTelemetryProvider(socket) {
     socket.addEventListener("message", (event) => {
         const data = JSON.parse(event.data);
 
-	for (const [key, callback] of listeners) {
+	for (const [path, callback] of listeners) {
 	    callback({
-		id: key,
+		id: path,
 		timestamp: data.timestamp,
-		value: data.value[key]
+		value: path.split('.').reduce((obj, key) => obj?.[key], data.value)
 	    });
 	}
     });
