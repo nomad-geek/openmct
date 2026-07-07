@@ -183,10 +183,17 @@
               timeSystem: 'nucleares-time',
               clock: 'nucleares-clock',
               clockOffsets: {
-                start: -THIRTY_MINUTES,
+                start: -(3*ONE_HOUR),
                 end: THIRTY_SECONDS
               },
               presets: [
+                {
+                  label: '1 Day',
+                  bounds: {
+                    start: -ONE_DAY,
+                    end: THIRTY_SECONDS
+                  }
+                },
                 {
                   label: '12 Hours',
                   bounds: {
@@ -212,13 +219,6 @@
                   label: '1 Hour',
                   bounds: {
                     start: -ONE_HOUR,
-                    end: THIRTY_SECONDS
-                  }
-                },
-                {
-                  label: '30 Minutes',
-                  bounds: {
-                    start: -THIRTY_MINUTES,
                     end: THIRTY_SECONDS
                   }
                 },
