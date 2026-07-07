@@ -200,11 +200,47 @@ export default function NuclearesPlugin() {
 	    }
 	});
 
+	openmct.telemetry.addFormat({
+	    key: 'nucleares-duration',
+	    name: 'Nucleares Duration',
+
+	    format(value) {
+		const totalMinutes = Math.floor(value / 60000);
+
+		const days = Math.floor(totalMinutes / 1440);
+		const minuteOfDay = totalMinutes % 1440;
+
+		const hours = Math.floor(minuteOfDay / 60);
+		const minutes = minuteOfDay % 60;
+
+		return `${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:${String(days).padStart(2,'0')}`;
+	    },
+
+	    parse(value) {
+		if (typeof(value) == "string") {
+		    const [hours, minutes, days] = value.split(':').map(Number);
+
+		    const MS_PER_MINUTE = 60 * 1000;
+		    const MS_PER_HOUR = 60 * MS_PER_MINUTE;
+		    const MS_PER_DAY = 24 * MS_PER_HOUR;
+
+		    return (days * MS_PER_DAY) + (hours * MS_PER_HOUR) + (minutes * MS_PER_MINUTE);
+		} else {
+		    return value;
+		}
+	    },
+
+	    validate(value) {
+		console.log(value);
+		return true;
+	    }
+	});
+
 	openmct.time.addTimeSystem({
 	    key: 'nucleares-time',
 	    name: 'Reactor Time',
 	    timeFormat: 'nucleares-time-format',
-	    durationFormat: 'duration',
+	    durationFormat: 'nucleares-duration',
 	    epoch: 0
 	});
 
