@@ -119,6 +119,7 @@
 
       //openmct.install(openmct.plugins.UTCTimeSystem());
       openmct.install(openmct.plugins.Nucleares());
+      openmct.install(openmct.plugins.StaticRootPlugin({ namespace: 'dashboards', exportUrl: 'data/dashboards.json' }));
 
       openmct.install(
         openmct.plugins.AutoflowView({

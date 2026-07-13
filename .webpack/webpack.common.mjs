@@ -111,6 +111,10 @@ const config = {
         {
           from: 'src/plugins/imagery/layers',
           to: 'imagery'
+        },
+        {
+          from: 'src/data',
+          to: 'data'
         }
       ]
     }),
