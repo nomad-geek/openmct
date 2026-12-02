@@ -11,3 +11,6 @@ e2e/*
 .scratch
 .claude
 .vscode
+.env*
+*.pem
+*.key

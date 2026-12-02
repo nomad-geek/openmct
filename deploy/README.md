@@ -10,7 +10,7 @@
 | `/mct_nuke/` | Reverse proxy to the Nucleares collector: its HTTP API and the `/realtime` websocket. The `/mct_nuke` prefix is removed before the request is passed on. |
 | `/healthz` | Returns `ok`; used by the image's `HEALTHCHECK` |
 
-The dashboard and the collector share one origin, so the browser needs no CORS. nginx resolves the collector's name per request: the dashboard is served even while the collector is down, and `/mct_nuke/` answers `502` until it is reachable. Websocket connections stay open for up to a day without traffic, so a paused game does not drop the realtime feed.
+The dashboard and the collector share one origin, so the browser needs no CORS: the proxy removes the collector's `Access-Control-*` headers, and refuses (`403`) a websocket upgrade whose `Origin` names a different host than the request was sent to. Pages on other sites therefore cannot read the telemetry. nginx resolves the collector's name per request: the dashboard is served even while the collector is down, and `/mct_nuke/` answers `502` until it is reachable. Websocket connections stay open for up to a day without traffic, so a paused game does not drop the realtime feed.
 
 ## Configuration
 

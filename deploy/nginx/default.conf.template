@@ -3,6 +3,20 @@ map $http_upgrade $connection_upgrade {
     ''      close;
 }
 
+# 1 when the request carries an Origin whose host:port differs from the Host
+# it was sent to (a page on another site). No Origin (non-browser clients) is allowed.
+map "$http_origin|$http_host" $foreign_origin {
+    "~^\|"                 0;
+    "~*^https?://(.+)\|\1$" 0;
+    default                1;
+}
+
+# Refuse websocket upgrades from foreign origins: the collector does not check Origin.
+map "$http_upgrade:$foreign_origin" $refuse_upgrade {
+    "~*^websocket:1$" 1;
+    default           0;
+}
+
 server {
     listen 8080;
     server_name _;
@@ -18,7 +32,13 @@ server {
     gzip_min_length 1024;
     gzip_types text/css application/javascript text/javascript application/json image/svg+xml;
 
+    # add_header in a location replaces these, so locations that set their own repeat them.
     add_header X-Content-Type-Options nosniff always;
+    add_header Content-Security-Policy "frame-ancestors 'self'" always;
+
+    if ($refuse_upgrade) {
+        return 403;
+    }
 
     location = /healthz {
         access_log off;
@@ -26,34 +46,65 @@ server {
         return 200 "ok\n";
     }
 
-    # Collector API and realtime websocket. The plugin requests paths such as
-    # /mct_nuke//dictionary.json; merge_slashes normalises $uri before the rewrite.
-    location /mct_nuke/ {
+    # Collector API. The plugin requests paths such as /mct_nuke//dictionary.json;
+    # merge_slashes normalises $uri before the rewrite. ^~ keeps the static-file
+    # regex location below from taking these paths.
+    location ^~ /mct_nuke/ {
+        set $mct_nuke_upstream ${MCT_NUKE_UPSTREAM};
+        rewrite ^/mct_nuke/(.*)$ /$1 break;
+        proxy_pass http://$mct_nuke_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # The collector allows any origin; the dashboard is same-origin and needs no CORS.
+        proxy_hide_header Access-Control-Allow-Origin;
+        proxy_hide_header Access-Control-Allow-Credentials;
+        proxy_hide_header Access-Control-Allow-Headers;
+        proxy_hide_header Access-Control-Allow-Methods;
+        proxy_hide_header Access-Control-Expose-Headers;
+        proxy_hide_header Access-Control-Max-Age;
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Content-Security-Policy "frame-ancestors 'self'" always;
+    }
+
+    # Realtime websocket. It is idle while the game is paused, so it gets long timeouts.
+    location ^~ /mct_nuke/realtime {
         set $mct_nuke_upstream ${MCT_NUKE_UPSTREAM};
         rewrite ^/mct_nuke/(.*)$ /$1 break;
         proxy_pass http://$mct_nuke_upstream;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
-        proxy_set_header Host $host;
+        proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
-        # The websocket is idle while the game is paused; keep it open.
         proxy_read_timeout 1d;
         proxy_send_timeout 1d;
+        proxy_hide_header Access-Control-Allow-Origin;
+        proxy_hide_header Access-Control-Allow-Credentials;
+        proxy_hide_header Access-Control-Allow-Headers;
+        proxy_hide_header Access-Control-Allow-Methods;
+        proxy_hide_header Access-Control-Expose-Headers;
+        proxy_hide_header Access-Control-Max-Age;
         add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Content-Security-Policy "frame-ancestors 'self'" always;
     }
 
     # Static assets: file names are not content-hashed, so cache for a day at most.
     location ~* \.(?:woff2?|ttf|eot|png|jpe?g|svg|ico)$ {
         add_header Cache-Control "public, max-age=86400";
         add_header X-Content-Type-Options nosniff always;
+        add_header Content-Security-Policy "frame-ancestors 'self'" always;
         try_files $uri =404;
     }
 
     location / {
         add_header Cache-Control "no-cache";
         add_header X-Content-Type-Options nosniff always;
+        add_header Content-Security-Policy "frame-ancestors 'self'" always;
         try_files $uri $uri/ =404;
     }
 }
