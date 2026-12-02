@@ -37,7 +37,7 @@ docker run --rm -p 8080:8080 -e MCT_NUKE_UPSTREAM=collector-host:8081 openmct-nu
 
 Set `MCT_NUKE_UPSTREAM` to a name or address the container can resolve and reach.
 
-The webpack build needs about 3 GiB of memory.
+The build stage needs about 4.5 GB of memory (the webpack heap is capped at 3 GiB).
 
 ## Running with the collector
 

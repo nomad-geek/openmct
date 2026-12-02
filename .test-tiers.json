@@ -28,7 +28,7 @@
           "name": "web",
           "network_alias": "web",
           "memory": "256m",
-          "build": {"dockerfile": "deploy/Dockerfile", "context": ".", "memory": "4096m"},
+          "build": {"dockerfile": "deploy/Dockerfile", "context": ".", "memory": "6144m"},
           "env": {"MCT_NUKE_UPSTREAM": "web:8080"},
           "healthcheck": {"cmd": "curl -sf -o /dev/null http://web:8080/healthz", "retries": 30}
         }
