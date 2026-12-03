@@ -1,0 +1,16 @@
+.git
+.github
+node_modules
+dist
+coverage
+.nyc_output
+html-test-results
+docs
+e2e/*
+!e2e/package.json
+.scratch
+.claude
+.vscode
+.env*
+*.pem
+*.key

@@ -1,0 +1,43 @@
+{
+  "$comment": "Test tiers for the container image in deploy/, read by an external, project-agnostic tier runner. OpenMCT's own suites (karma, Playwright) are not run here. light: renders the nginx template and checks it with nginx -t, lints deploy/Dockerfile with hadolint and the image workflow with actionlint. stack: builds the image and probes it over HTTP. The collector upstream points at the image itself, so the /mct_nuke/ proxy (prefix removal, slash merging, query passthrough, headers, refusal of websocket upgrades from foreign origins) is exercised without the collector.",
+  "format": "test-tiers/v1",
+  "tiers": {
+    "light": {
+      "image": "nginxinc/nginx-unprivileged:1.31.7-alpine3.24@sha256:c3bcf3d1a53a027bfa515b9fe4fbbe7bf6b791476a5af853de439ad494b145bd",
+      "memory": "256m",
+      "source_copy": true,
+      "run": "set -eu; export MCT_NUKE_UPSTREAM=mct_nuke:8081 NGINX_LOCAL_RESOLVERS=127.0.0.11; envsubst '$MCT_NUKE_UPSTREAM $NGINX_LOCAL_RESOLVERS' < deploy/nginx/default.conf.template > /tmp/default.conf; printf 'pid /tmp/nginx.pid; error_log stderr; events {} http { include /etc/nginx/mime.types; include /tmp/default.conf; }' > /tmp/nginx.conf; nginx -t -c /tmp/nginx.conf",
+      "extra": [
+        {
+          "image": "hadolint/hadolint:v2.15.1-debian",
+          "workdir": "/code",
+          "memory": "256m",
+          "run": "hadolint deploy/Dockerfile"
+        },
+        {
+          "image": "rhysd/actionlint:1.7.12",
+          "workdir": "/code",
+          "memory": "256m",
+          "args": ["-shellcheck=", ".github/workflows/nucleares-image.yml"]
+        }
+      ]
+    },
+    "stack": {
+      "services": [
+        {
+          "name": "web",
+          "network_alias": "web",
+          "memory": "256m",
+          "build": {"dockerfile": "deploy/Dockerfile", "context": ".", "memory": "6144m"},
+          "env": {"MCT_NUKE_UPSTREAM": "web:8080"},
+          "healthcheck": {"cmd": "curl -sf -o /dev/null http://web:8080/healthz", "retries": 30}
+        }
+      ],
+      "probe": {
+        "image": "curlimages/curl:8.23.0",
+        "memory": "128m",
+        "run": "set -eu; curl -sf http://web:8080/ | grep -q 'openmct.plugins.Nucleares'; curl -sI http://web:8080/ | grep -qi '^cache-control: no-cache'; test \"$(curl -s -o /dev/null -w '%{http_code}' http://web:8080/openmct.js)\" = 200; curl -sf http://web:8080/data/dashboards.json | head -c1 | grep -q '[[{]'; curl -sf 'http://web:8080/mct_nuke//healthz?start=1&end=2' | grep -qx ok; curl -sI http://web:8080/mct_nuke/healthz | grep -qi '^cache-control: no-store'; test \"$(curl -s -o /dev/null -w '%{http_code}' http://web:8080/nope.js)\" = 404; curl -sI http://web:8080/ | grep -qi '^x-content-type-options: nosniff'; curl -sI http://web:8080/ | grep -qi \"^content-security-policy: frame-ancestors 'self'\"; curl -sI http://web:8080/mct_nuke/healthz | grep -qi '^x-content-type-options: nosniff'; curl -sI http://web:8080/mct_nuke/healthz | grep -qi \"^content-security-policy: frame-ancestors 'self'\"; up() { curl -s -o /dev/null -w '%{http_code}' --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H \"Origin: $1\" \"$2\"; }; test \"$(up http://evil.example http://web:8080/mct_nuke//realtime/)\" = 403; test \"$(up http://evil.example:8080 http://web:8080/mct_nuke//healthz)\" = 403; test \"$(up null http://web:8080/mct_nuke//realtime/)\" = 403; test \"$(up http://web:8080 http://web:8080/mct_nuke//realtime/)\" = 404; test \"$(up http://web:8080 'http://web:8080/mct_nuke//healthz')\" = 200; H=$(curl -s -D - -o /dev/null -H 'Origin: http://evil.example' http://web:8080/mct_nuke//healthz); echo \"$H\" | grep -q '^HTTP/1.1 200'; echo \"$H\" | grep -qi '^access-control-' && exit 1; echo probe ok"
+      }
+    }
+  }
+}
